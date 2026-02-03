@@ -1,0 +1,146 @@
+Option Explicit
+
+Sub Auto_Signature()
+
+    Dim srcWB As Workbook
+    Dim sigSheet As Worksheet
+    Dim sigShape As Shape
+
+    Dim tgtWB As Workbook
+    Dim tgtWS As Worksheet
+    Dim pastedShape As Shape
+
+    Dim folderPath As String
+    Dim fileName As String
+    Dim tgtCell As Variant
+
+    ' === CONFIGURATION ===
+    Const SIGNATURE_SHEET As String = "Signature"
+    Const SIGNATURE_NAME As String = "Signaturepic"
+    Dim TARGET_CELLS As Variant
+    TARGET_CELLS = Array("J97", "J83")   ' target cells
+    ' ======================
+
+    Set srcWB = ThisWorkbook
+    Set sigSheet = srcWB.Worksheets(SIGNATURE_SHEET)
+
+    ' Get signature image by name
+    On Error Resume Next
+    Set sigShape = sigSheet.Shapes(SIGNATURE_NAME)
+    On Error GoTo 0
+
+    If sigShape Is Nothing Then
+        MsgBox "Signature image was not found.", vbCritical
+        Exit Sub
+    End If
+
+    ' Pick folder
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "Select Folder Containing Excel Files"
+        If .Show <> -1 Then Exit Sub
+        folderPath = .SelectedItems(1) & "\"
+    End With
+
+    Application.ScreenUpdating = False
+    Application.EnableEvents = False
+
+    fileName = Dir(folderPath & "*.xls*")
+
+    Do While fileName <> ""
+
+        If folderPath & fileName <> srcWB.FullName Then
+            Set tgtWB = Workbooks.Open(folderPath & fileName)
+
+            ' Loop through ALL worksheets
+            For Each tgtWS In tgtWB.Worksheets
+
+                ' Loop through ALL target cells
+                For Each tgtCell In TARGET_CELLS
+
+                    sigShape.Copy
+                    tgtWS.Paste
+
+                    Set pastedShape = tgtWS.Shapes(tgtWS.Shapes.Count)
+
+                    With pastedShape
+                        .Top = tgtWS.Range(tgtCell).Top
+                        .Left = tgtWS.Range(tgtCell).Left
+                        .Placement = xlMoveAndSize
+                    End With
+
+                Next tgtCell
+
+            Next tgtWS
+
+            tgtWB.Save
+            tgtWB.Close False
+        End If
+
+        fileName = Dir
+    Loop
+
+    Application.EnableEvents = True
+    Application.ScreenUpdating = True
+
+    MsgBox "Ang mga pirma ay successfully na-copy na!", vbInformation
+
+End Sub
+
+
+
+
+
+
+Sub Remove_Signature()
+    Dim folderPath As String
+    Dim fileName As String
+    Dim tgtWB As Workbook
+    Dim ws As Worksheet
+    Dim i As Long
+    Dim removedInWB As Long
+    Dim removedTotal As Long
+    Dim nm As String
+
+    ' Pick folder
+    With Application.FileDialog(msoFileDialogFolderPicker)
+        .Title = "Select Folder Containing Excel Files"
+        If .Show <> -1 Then Exit Sub
+        folderPath = .SelectedItems(1) & "\"
+    End With
+
+    Application.ScreenUpdating = False
+    Application.EnableEvents = False
+    Application.DisplayAlerts = False
+
+    fileName = Dir(folderPath & "*.xls*")
+
+    Do While fileName <> ""
+        ' Skip the macro workbook for safety
+        If folderPath & fileName <> ThisWorkbook.FullName Then
+            Set tgtWB = Workbooks.Open(folderPath & fileName)
+            removedInWB = 0
+
+            For Each ws In tgtWB.Worksheets
+                For i = ws.Shapes.Count To 1 Step -1
+                    nm = ws.Shapes(i).Name
+                    If LCase$(nm) = "signaturepic" Or LCase$(Left$(nm, Len("Signaturepic "))) = LCase$("Signaturepic ") Then
+                        ws.Shapes(i).Delete
+                        removedInWB = removedInWB + 1
+                    End If
+                Next i
+            Next ws
+
+            If removedInWB > 0 Then tgtWB.Save
+            tgtWB.Close False
+            removedTotal = removedTotal + removedInWB
+        End If
+
+        fileName = Dir
+    Loop
+
+    Application.DisplayAlerts = True
+    Application.EnableEvents = True
+    Application.ScreenUpdating = True
+
+    MsgBox "Natanggal na ang Pirma!", vbInformation
+End Sub
